@@ -40,6 +40,7 @@ export class KeepAliveWorker extends EventEmitter {
     this.mouseTimer = null;
     this.restartTimer = null;
     this.pendingChannel = new Set();
+    this.rebuilding = false;
     this.stopped = true;
     this._seq = 0;
     this.common = null;
@@ -180,7 +181,7 @@ export class KeepAliveWorker extends EventEmitter {
         self.touch();
       },
       onClose: (ch) => {
-        if (self.stopped) return;                    // 主动 stop 时不进入重连
+        if (self.stopped || self.rebuilding || ch !== self.main) return; // 主动 stop / 会话重建 / 旧通道
         const code = ch.closeCode;
         // 干净关闭（服务端 close 帧/无状态）或被显式标记 = 有人接管会话
         const clean = code === 1000 || code === 1001 || code === 1005 || code == null;
@@ -225,18 +226,23 @@ export class KeepAliveWorker extends EventEmitter {
     });
   }
 
+  /** 子通道断开：官方客户端会整条会话重建；单独重连子通道会被 agent 在 ~200ms 内关掉 */
   scheduleChannelRestart(name) {
-    if (this.stopped || !this.main || !this.main.ready) return;
-    if (this.pendingChannel.has(name)) return;
+    if (this.stopped || this.rebuilding || this.pendingChannel.size) return;
     this.pendingChannel.add(name);
-    this.log("[account] " + name + " 断开，3s 后单独重连");
-    setTimeout(() => {
+    this.log("[account] " + name + " 断开 → 3s 后重建整个会话");
+    setTimeout(async () => {
       this.pendingChannel.delete(name);
-      if (this.stopped || !this.main || !this.main.ready) return;
+      if (this.stopped) return;
+      this.rebuilding = true;
       try {
-        if (name === "DISPLAY") { this.display && this.display.close(); this.display = this.makeDisplay(); this.display.connect(); }
-        if (name === "INPUTS") { this.inputs && this.inputs.close(); this.inputs = this.makeInputs(); this.inputs.connect(); }
-      } catch (e) { this.log("[account] " + name + " 重连失败: " + e.message); }
+        this.closeChannels();
+        this.state = "connecting";
+        this.emit("change");
+        await this.connect();
+      } finally {
+        this.rebuilding = false;
+      }
     }, 3000);
   }
 
