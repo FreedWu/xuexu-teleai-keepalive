@@ -295,12 +295,20 @@ export class KeepAliveWorker extends EventEmitter {
   }
 }
 
-/** cookie 只保留 operationToken（其余 cookie 实测非必需） */
+/**
+ * 统一成 operationToken=<用户 JWT>。
+ * 2026-11 站点改版：真正的用户 JWT 放在 user_token / x-token，
+ * operationToken 变成了另一种 JWT（服务端报「UserInfo JWT 解析失败」）。
+ */
 export function normalizeCookie(raw) {
   const s = String(raw || "").trim();
   if (!s) return "";
-  const m = s.match(/operationToken=([^;\s]+)/);
-  if (m) return "operationToken=" + m[1];
+  const pick = (name) => {
+    const m = s.match(new RegExp("(?:^|;\\s*)" + name + "=([^;\\s]+)"));
+    return m && m[1];
+  };
+  const token = pick("user_token") || pick("x-token") || pick("operationToken");
+  if (token) return "operationToken=" + token;
   if (/^Em9xR4:/.test(s)) return "operationToken=" + s;
   return s.startsWith("operationToken=") ? s : "operationToken=" + s;
 }

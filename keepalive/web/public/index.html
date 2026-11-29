@@ -42,8 +42,8 @@
       <input id="name" placeholder="如：主账号 / 测试机" />
     </div>
     <div class="field xl">
-      <label for="cookie">operationToken 或整段 Cookie</label>
-      <input id="cookie" placeholder="Em9xR4:… 或 operationToken=Em9xR4:…" required />
+      <label for="cookie">整段 Cookie（或 user_token 值）</label>
+      <input id="cookie" placeholder="粘贴整段 Cookie，自动提取 user_token=Em9xR4:…" required />
     </div>
     <div class="field sm">
       <label for="move">假鼠标间隔</label>
@@ -77,7 +77,7 @@
     <div id="empty" class="empty" hidden>
       <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="10" width="32" height="24" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 42h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <h2>还没有账号</h2>
-      <p>把 <code>operationToken</code> 粘贴到上方输入框，添加后会立刻开始保活。</p>
+      <p>把整段登录 Cookie 粘贴到上方输入框，添加后会立刻开始保活。</p>
     </div>
     <div id="skeleton" class="skeleton" hidden>
       <div class="sk-row"></div><div class="sk-row"></div><div class="sk-row"></div>

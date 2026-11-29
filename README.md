@@ -50,11 +50,11 @@ npm start            # http://127.0.0.1:8787
 
 ## 使用
 
-### 1. 拿到 operationToken
+### 1. 拿到登录 Cookie
 
 登录 <https://agent.teleai.com.cn/teleagent> → F12 → Network → 任意一条 `/teleagent-manager/v1/...` 请求 → 复制请求头里的整段 `Cookie`。
 
-控制台只需要其中的 `operationToken`（约 29 天有效），粘贴整段也行，会自动提取。`operToken`、`consoleDataKey` 实测非必需。
+脚本会自动取出其中的 `user_token`（`Em9xR4:` + JWT，约 29 天有效）。2026-11 站点改版后 `operationToken` 变成了另一种 JWT，单独粘贴会报 4001「UserInfo JWT 解析失败」；请粘贴**整段 Cookie**（或 `user_token` 的值）。`operToken`、`consoleDataKey` 非必需。
 
 ### 2. 添加账号
 
@@ -134,7 +134,7 @@ keepalive/
 ## 常见问题
 
 **token 过期了**
-控制台对应账号变「异常」，换一条新的 `operationToken`（抽屉里改，或删除重建）。
+控制台对应账号变「异常」，换一条新的登录 Cookie（抽屉里改，或删除重建）。
 
 **实例一直 3（已回收）**
 worker 会自动 `start` 并等就绪；若长时间不动，点「查状态」看 `statusReason`。
