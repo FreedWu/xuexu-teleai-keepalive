@@ -351,11 +351,14 @@ export async function fetchConn(rawCookie) {
   const inst = (list.data || [])[0];
   if (!inst) throw new Error("账号下没有实例");
 
-  if (inst.status === 3) {
-    const st = await (await fetch("https://agent.teleai.com.cn/teleagent-manager/v1/instance/start", {
-      method: "POST", headers, body: JSON.stringify({ id: inst.id }),
-    })).json();
-    if (st?.error?.code !== 0) throw new Error("start 失败: " + JSON.stringify(st).slice(0, 160));
+  if (inst.status !== 100) {
+    if (inst.status === 3) {
+      const st = await (await fetch("https://agent.teleai.com.cn/teleagent-manager/v1/instance/start", {
+        method: "POST", headers, body: JSON.stringify({ id: inst.id }),
+      })).json();
+      if (st?.error?.code !== 0) throw new Error("start 失败: " + JSON.stringify(st).slice(0, 160));
+    }
+    // 5/2/4 等过渡态也要等；没到 100 就 connect，ctyun 会报 ECPC_1000
     for (let i = 0; i < 60; i++) {
       await new Promise((r) => setTimeout(r, 3000));
       const l = await (await fetch("https://agent.teleai.com.cn/teleagent-manager/v1/instance/list", { headers })).json();
@@ -363,9 +366,15 @@ export async function fetchConn(rawCookie) {
     }
   }
 
-  const con = await (await fetch("https://agent.teleai.com.cn/teleagent-manager/v1/instance/connect", {
-    method: "POST", headers, body: JSON.stringify({ id: inst.id }),
-  })).json();
+  // connect 偶发 ECPC_1000（刚开机 ctyun 侧尚未就绪），重试几次
+  let con;
+  for (let i = 0; i < 5; i++) {
+    con = await (await fetch("https://agent.teleai.com.cn/teleagent-manager/v1/instance/connect", {
+      method: "POST", headers, body: JSON.stringify({ id: inst.id }),
+    })).json();
+    if (con?.error?.code === 0) break;
+    if (i < 4) await new Promise((r) => setTimeout(r, 5000));
+  }
   if (con?.error?.code !== 0) throw new Error("connect 失败: " + JSON.stringify(con).slice(0, 160));
   const hash = (con.data.connectURL || "").split("#")[1] || "";
   const token = new URLSearchParams(hash.split("?")[1] || "").get("token");

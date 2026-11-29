@@ -7,6 +7,7 @@ keepalive/web/data/
 **/auth.json
 *.cookie
 .cookie
+cookie.txt
 
 # ---------- 抓包日志 / 测试数据 / 逆向素材 ----------
 星晨智能体-*.json
