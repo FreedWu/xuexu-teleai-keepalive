@@ -4,7 +4,7 @@
  */
 import { EventEmitter } from "node:events";
 import { CtyunClient, randomDeviceCode } from "./ctyun-api.mjs";
-import { ClinkChannel, loginInfo, u8, u16, u32 } from "./clink-core.mjs";
+import { ClinkChannel, loginInfo, displayInit, u8, u16, u32 } from "./clink-core.mjs";
 
 const MAX_LOGS = 400;
 
@@ -202,7 +202,7 @@ export class KeepAliveWorker extends EventEmitter {
     return new ClinkChannel("DISPLAY", 2, {
       ...this.common, channelCaps: [1], heartMs: 30000,
       onHeartbeat: () => self.touch(),
-      onReady: (ch) => { ch.send(101, Buffer.concat([u32(1), u32(0), u32(10485760), u32(0)])); self.checkAllReady(); },
+      onReady: (ch) => { ch.send(101, displayInit()); self.checkAllReady(); },
       onClose: () => self.scheduleChannelRestart("DISPLAY"),
     });
   }

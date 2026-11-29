@@ -8,6 +8,7 @@ import crypto from "node:crypto";
 export const u8 = (n) => Buffer.from([n & 0xff]);
 export const u16 = (n) => { const b = Buffer.alloc(2); b.writeUInt16LE(n & 0xffff); return b; };
 export const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0); return b; };
+export const u64 = (n) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); return b; };
 
 const sha1 = (b) => crypto.createHash("sha1").update(b).digest();
 
@@ -121,7 +122,13 @@ export class ClinkChannel {
 
   step(chunk) {
     if (this.state === ST.OPEN) {
-      if (chunk[0] !== 1) { this.log("proxy rejected: " + JSON.stringify(chunk.toString("utf8"))); return; }
+      if (chunk[0] !== 1) {
+        // 代理拒绝时回的是纯文本（不是 0x01），一次性读完并断开，别按字节刷屏
+        this.log("proxy rejected: " + JSON.stringify(Buffer.concat([chunk, this.buf]).toString("utf8").slice(0, 200)));
+        this.need = 0;
+        try { this.ws.terminate(); } catch {}
+        return;
+      }
       const mess = linkMess(this.type, this.cfg.channelId || 0, [9], this.channelCaps);
       mess.writeUInt32LE(this.cfg.connectionId || 0, 0);   // 后续通道复用 MAIN_INIT 的 session_id
       this.ws.send(Buffer.concat([linkHeader(mess.length), mess]));
@@ -196,6 +203,13 @@ export class ClinkChannel {
     try { this.ws && this.ws.terminate(); } catch {}
   }
 }
+
+/**
+ * CLINK_MSGC_DISPLAY_INIT(101) 载荷：SPICE SpiceMsgcDisplayInit，固定 14 字节。
+ * u8 pixmap_cache_id + u64 pixmap_cache_size + u8 glz_dictionary_id + u32 glz_dictionary_window_size
+ * 官方客户端 main.5fd024.js 的 jn.to_buffer()。多写/少写字节都会让 agent 解析错位并关闭通道。
+ */
+export const displayInit = () => Buffer.concat([u8(1), u64(10485760), u8(0), u32(0)]);
 
 /** CLINK_MSGC_MAIN_CLIENT_LOGIN_INFO(112) 载荷：36 字节头 + 4 个 NUL 结尾串 */
 export function loginInfo(desktopId, token, deviceType, deviceCode, userAccount = "") {
